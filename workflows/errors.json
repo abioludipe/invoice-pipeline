@@ -1,0 +1,84 @@
+{
+  "name": "Invoice Pipeline - Errors",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ad8ce868-4708-4877-bfb3-36bf5aab56cc",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "sendTo": "demo@example.com",
+        "subject": "=n8n failure: {{ $json.workflow.name }}",
+        "emailType": "text",
+        "message": "={{ $json.execution?.error?.message ?? $json.trigger?.error?.message }} {{ $json.execution?.url ?? '' }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        256,
+        -48
+      ],
+      "id": "87726739-e27f-441e-86ed-e7b8158abd3b",
+      "name": "Error Alert",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "Gmail - demo"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO run_log (execution_id, source, status, detail)\nVALUES ($1, 'error-workflow', 'error', $2);",
+        "options": {
+          "queryReplacement": "={{ [ String($json.execution?.id ?? ''), $json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'unknown error' ] }}"
+        }
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        240,
+        144
+      ],
+      "id": "a496fb77-f749-452e-8b2c-221a88e24407",
+      "name": "Error log",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME",
+          "name": "postgres-invoice"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Error Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Error log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

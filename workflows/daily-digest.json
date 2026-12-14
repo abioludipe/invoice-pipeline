@@ -1,0 +1,96 @@
+{
+  "name": "Invoice Pipeline - Daily Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -256,
+        -64
+      ],
+      "id": "7d6e52af-24d2-44a1-8e3e-c89729f251d5",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH recent AS (\n  SELECT * FROM run_log WHERE logged_at > now() - interval '1 day'\n),\nwaiting AS (\n  SELECT id, file_name, reasons FROM review_queue WHERE status = 'open'\n)\nSELECT concat_ws(E'\\n',\n  'Invoices loaded (last 24h): ' || (SELECT count(*) FROM recent WHERE status = 'loaded'),\n  'Sent to review (last 24h): '  || (SELECT count(*) FROM recent WHERE status = 'review'),\n  'Workflow errors (last 24h): ' || (SELECT count(*) FROM recent WHERE status = 'error'),\n  '',\n  'Open reviews: ' || (SELECT count(*) FROM waiting),\n  (SELECT string_agg(\n            '#' || w.id || ' ' || coalesce(w.file_name, '(no name)') || ': ' ||\n            (SELECT string_agg(r, '; ') FROM jsonb_array_elements_text(w.reasons) AS r),\n            E'\\n' ORDER BY w.id)\n   FROM waiting w)\n) AS digest;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.8,
+      "position": [
+        -32,
+        -64
+      ],
+      "id": "67347269-b75e-4d5e-8575-fda3a563210e",
+      "name": "Get digest",
+      "credentials": {
+        "postgres": {
+          "id": "REPLACE_ME",
+          "name": "postgres-invoice"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "demo@example.com",
+        "subject": "=Invoice digest {{ $now.toFormat('dd LLL yyyy') }}",
+        "emailType": "text",
+        "message": "={{ $json.digest }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        192,
+        -64
+      ],
+      "id": "fcc2af38-17dc-43d2-8a40-cdd3724ccf91",
+      "name": "Send digest",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_ME",
+          "name": "Gmail - demo"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get digest": {
+      "main": [
+        [
+          {
+            "node": "Send digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  }
+}

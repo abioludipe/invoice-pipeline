@@ -1,0 +1,6 @@
+raw/*
+!raw/.gitkeep
+.env
+.DS_Store
+__pycache__/
+Upwork cover 4 3@1x.png
